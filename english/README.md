@@ -191,6 +191,7 @@ python Code/figures/figures_ch12.py
 | [`figures_ch11.py`](Code/figures/figures_ch11.py) | 11.1 to 11.4 | 11.1, 11.2, 11.3 and 11.5 |
 | [`fch_timings.py`](Code/figures/fch_timings.py) |  | 11.4 |
 | [`figures_ch12.py`](Code/figures/figures_ch12.py) | 12.1 to 12.7 | 12.2 to 12.4 |
+| [`figure_guide.py`](Code/figures/figure_guide.py) | that of the reading guide |  |
 | [`repetitions.py`](Code/figures/repetitions.py) |  | 4.4 and 8.4 |
 | [`exercises.py`](Code/figures/exercises.py) |  | those of the solutions of the exercises |
 

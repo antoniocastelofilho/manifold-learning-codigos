@@ -194,6 +194,7 @@ python Codigos/figuras/figuras_cap12.py
 | [`figuras_cap11.py`](Codigos/figuras/figuras_cap11.py) | 11.1 a 11.4 | 11.1, 11.2, 11.3 e 11.5 |
 | [`tempos_fch.py`](Codigos/figuras/tempos_fch.py) | | 11.4 |
 | [`figuras_cap12.py`](Codigos/figuras/figuras_cap12.py) | 12.1 a 12.7 | 12.2 a 12.4 |
+| [`figura_guia.py`](Codigos/figuras/figura_guia.py) | a do guia de leitura | |
 | [`repeticoes.py`](Codigos/figuras/repeticoes.py) | | 4.4 e 8.4 |
 | [`exercicios.py`](Codigos/figuras/exercicios.py) | | as das respostas dos exercícios |
 

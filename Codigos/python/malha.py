@@ -120,7 +120,46 @@ class Malha:
             resta = resta[muda & (novo.min(1) > -0.5)]
             if len(resta) == 0:
                 break
+        # a curva pode entrar e sair pela mesma face: são dois zeros,
+        # e a iteração acha no máximo um. Procuramos todos, e um número par conta como nenhum
+        perto = np.where(lam.min(1) > -3)[0]
+        if len(perto):
+            lam[perto] = self.paridade(v[perto], Pi[perto], lam[perto])
         return lam
+
+    def paridade(self, v, Pi, lam, passos=12):
+        k, n = self.k, self.n
+        Pi = Pi.reshape(-1, k + 1, n, n)
+        U = np.linalg.eigh(Pi.mean(1))[1][:, :, -k:]
+
+        def G(a):  # a projeção em E(x), escrita na base do centro
+            A = np.linalg.eigh(np.einsum("ev,evij->eij", a, Pi))[1][:, :, -k:]
+            return np.einsum("eik,eij,ej->ek", U, A @ A.transpose(0, 2, 1), np.einsum("ev,evn->en", a, v))
+
+        I = np.eye(k + 1)
+        inicios = [lam] + [np.tile(0.8 * I[i] + 0.2 / (k + 1), (len(v), 1)) for i in range(k + 1)]
+        inicios += [np.tile(0.5 * I[i] + 0.5 * I[j], (len(v), 1)) for i, j in combinations(range(k + 1), 2)]
+        zeros, bons = [], []
+        for a in inicios:
+            a = np.clip(a, 0, None)
+            a = a / a.sum(1, keepdims=True)
+            for _ in range(passos):
+                g = G(a)
+                J = np.stack([(G(a + 1e-6 * (I[i] - I[0])) - g) / 1e-6 for i in range(1, k + 1)], 2)
+                J[np.abs(np.linalg.det(J)) < 1e-14] = np.eye(k)
+                d = -np.linalg.solve(J, g[:, :, None])[:, :, 0]
+                d /= np.maximum(1, np.abs(d).max(1, keepdims=True) / 0.5)
+                a = a + np.c_[-d.sum(1), d]
+            zeros.append(a)
+            bons.append((np.abs(d).max(1) < 1e-7) & (a.min(1) >= 0))
+        fim, conta = np.full_like(lam, -1), np.zeros(len(v), int)
+        for i, (a, b) in enumerate(zip(zeros, bons)):
+            for a2, b2 in zip(zeros[:i], bons[:i]):
+                b = b & ~(b2 & (np.abs(a - a2).max(1) < 1e-6))
+            fim[b & (conta == 0)] = a[b & (conta == 0)]
+            conta += b
+        fim[conta % 2 == 0] = -1
+        return fim
 
     def testa(self, c):
         """Quais simplexos de dimensão k contêm um zero da interpolante, e onde."""

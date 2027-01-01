@@ -120,7 +120,46 @@ class Mesh:
             left = left[moved & (new.min(1) > -0.5)]
             if len(left) == 0:
                 break
+        # the curve may enter and leave through the same face: there are two zeros,
+        # and the iteration finds at most one. We look for all of them, and an even number counts as none
+        near = np.where(lam.min(1) > -3)[0]
+        if len(near):
+            lam[near] = self.parity(v[near], Pi[near], lam[near])
         return lam
+
+    def parity(self, v, Pi, lam, steps=12):
+        k, n = self.k, self.n
+        Pi = Pi.reshape(-1, k + 1, n, n)
+        U = np.linalg.eigh(Pi.mean(1))[1][:, :, -k:]
+
+        def G(a):  # the projection onto E(x), written in the basis of the center
+            A = np.linalg.eigh(np.einsum("ev,evij->eij", a, Pi))[1][:, :, -k:]
+            return np.einsum("eik,eij,ej->ek", U, A @ A.transpose(0, 2, 1), np.einsum("ev,evn->en", a, v))
+
+        I = np.eye(k + 1)
+        starts = [lam] + [np.tile(0.8 * I[i] + 0.2 / (k + 1), (len(v), 1)) for i in range(k + 1)]
+        starts += [np.tile(0.5 * I[i] + 0.5 * I[j], (len(v), 1)) for i, j in combinations(range(k + 1), 2)]
+        zeros, valid = [], []
+        for a in starts:
+            a = np.clip(a, 0, None)
+            a = a / a.sum(1, keepdims=True)
+            for _ in range(steps):
+                g = G(a)
+                J = np.stack([(G(a + 1e-6 * (I[i] - I[0])) - g) / 1e-6 for i in range(1, k + 1)], 2)
+                J[np.abs(np.linalg.det(J)) < 1e-14] = np.eye(k)
+                d = -np.linalg.solve(J, g[:, :, None])[:, :, 0]
+                d /= np.maximum(1, np.abs(d).max(1, keepdims=True) / 0.5)
+                a = a + np.c_[-d.sum(1), d]
+            zeros.append(a)
+            valid.append((np.abs(d).max(1) < 1e-7) & (a.min(1) >= 0))
+        end, count = np.full_like(lam, -1), np.zeros(len(v), int)
+        for i, (a, b) in enumerate(zip(zeros, valid)):
+            for a2, b2 in zip(zeros[:i], valid[:i]):
+                b = b & ~(b2 & (np.abs(a - a2).max(1) < 1e-6))
+            end[b & (count == 0)] = a[b & (count == 0)]
+            count += b
+        end[count % 2 == 0] = -1
+        return end
 
     def test(self, c):
         """Which simplices of dimension k contain a zero of the interpolant, and where."""
